@@ -9,6 +9,7 @@ import (
 	"github.com/cilium/ebpf/internal"
 	"github.com/cilium/ebpf/internal/platform"
 	"github.com/cilium/ebpf/internal/sys"
+	"github.com/cilium/ebpf/internal/token"
 	"github.com/cilium/ebpf/internal/unix"
 )
 
@@ -56,6 +57,20 @@ func NewHandleFromRawBTF(btf []byte) (*Handle, error) {
 		BtfSize: uint32(len(btf)),
 	}
 
+	var tok *token.Token
+	if platform.IsLinux {
+		var err error
+		tok, err = token.Get()
+		if err != nil && !errors.Is(err, token.ErrTokenNotAvailable) {
+			return nil, fmt.Errorf("get BPF token: %w", err)
+		}
+
+		if tok != nil {
+			attr.BtfTokenFd = int32(tok.Int())
+			attr.BtfFlags |= sys.BPF_F_TOKEN_FD
+		}
+	}
+
 	var (
 		logBuf []byte
 		err    error
@@ -97,6 +112,12 @@ func NewHandleFromRawBTF(btf []byte) (*Handle, error) {
 		attr.BtfLogSize = logSize
 		attr.BtfLogBuf = sys.SlicePointer(logBuf)
 		attr.BtfLogLevel = 1
+	}
+
+	if errors.Is(err, unix.EPERM) {
+		if terr := tok.AllowedCmd(sys.BPF_BTF_LOAD); terr != nil {
+			return nil, fmt.Errorf("%w: %w", terr, err)
+		}
 	}
 
 	if err := haveBTF(); err != nil {
