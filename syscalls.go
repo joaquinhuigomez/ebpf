@@ -94,13 +94,29 @@ func progLoad(insns asm.Instructions, typ ProgramType, license string) (*sys.FD,
 	return sys.ProgLoad(attr)
 }
 
+func mapLoad(attr *sys.MapCreateAttr) (*sys.FD, error) {
+	if platform.IsLinux {
+		tok, err := token.Get()
+		if err != nil && !errors.Is(err, token.ErrTokenNotAvailable) {
+			return nil, fmt.Errorf("get BPF token: %w", err)
+		}
+
+		if tok != nil {
+			attr.MapTokenFd = int32(tok.Int())
+			attr.MapFlags |= sys.BPF_F_TOKEN_FD
+		}
+	}
+
+	return sys.MapCreate(attr)
+}
+
 var haveNestedMaps = internal.NewFeatureTest("nested maps", func() error {
 	if platform.IsWindows {
 		// We only support efW versions which have this feature, no need to probe.
 		return nil
 	}
 
-	_, err := sys.MapCreate(&sys.MapCreateAttr{
+	_, err := mapLoad(&sys.MapCreateAttr{
 		MapType:    sys.MapType(ArrayOfMaps),
 		KeySize:    4,
 		ValueSize:  4,
@@ -120,7 +136,7 @@ var haveNestedMaps = internal.NewFeatureTest("nested maps", func() error {
 var haveMapMutabilityModifiers = internal.NewFeatureTest("read- and write-only maps", func() error {
 	// This checks BPF_F_RDONLY_PROG and BPF_F_WRONLY_PROG. Since
 	// BPF_MAP_FREEZE appeared in 5.2 as well we don't do a separate check.
-	m, err := sys.MapCreate(&sys.MapCreateAttr{
+	m, err := mapLoad(&sys.MapCreateAttr{
 		MapType:    sys.MapType(Array),
 		KeySize:    4,
 		ValueSize:  4,
@@ -136,7 +152,7 @@ var haveMapMutabilityModifiers = internal.NewFeatureTest("read- and write-only m
 
 var haveMmapableMaps = internal.NewFeatureTest("mmapable maps", func() error {
 	// This checks BPF_F_MMAPABLE, which appeared in 5.5 for array maps.
-	m, err := sys.MapCreate(&sys.MapCreateAttr{
+	m, err := mapLoad(&sys.MapCreateAttr{
 		MapType:    sys.MapType(Array),
 		KeySize:    4,
 		ValueSize:  4,
@@ -152,7 +168,7 @@ var haveMmapableMaps = internal.NewFeatureTest("mmapable maps", func() error {
 
 var haveInnerMaps = internal.NewFeatureTest("inner maps", func() error {
 	// This checks BPF_F_INNER_MAP, which appeared in 5.10.
-	m, err := sys.MapCreate(&sys.MapCreateAttr{
+	m, err := mapLoad(&sys.MapCreateAttr{
 		MapType:    sys.MapType(Array),
 		KeySize:    4,
 		ValueSize:  4,
@@ -169,14 +185,13 @@ var haveInnerMaps = internal.NewFeatureTest("inner maps", func() error {
 
 var haveNoPreallocMaps = internal.NewFeatureTest("prealloc maps", func() error {
 	// This checks BPF_F_NO_PREALLOC, which appeared in 4.6.
-	m, err := sys.MapCreate(&sys.MapCreateAttr{
+	m, err := mapLoad(&sys.MapCreateAttr{
 		MapType:    sys.MapType(Hash),
 		KeySize:    4,
 		ValueSize:  4,
 		MaxEntries: 1,
 		MapFlags:   sys.BPF_F_NO_PREALLOC,
 	})
-
 	if err != nil {
 		return internal.ErrNotSupported
 	}
@@ -222,7 +237,7 @@ var haveObjName = internal.NewFeatureTest("object names", func() error {
 		MapName:    sys.NewObjName("feature_test"),
 	}
 
-	fd, err := sys.MapCreate(&attr)
+	fd, err := mapLoad(&attr)
 	if err != nil {
 		return internal.ErrNotSupported
 	}
@@ -249,7 +264,7 @@ var objNameAllowsDot = internal.NewFeatureTest("dot in object names", func() err
 		MapName:    sys.NewObjName(".test"),
 	}
 
-	fd, err := sys.MapCreate(&attr)
+	fd, err := mapLoad(&attr)
 	if err != nil {
 		return internal.ErrNotSupported
 	}
@@ -267,7 +282,7 @@ var haveBatchAPI = internal.NewFeatureTest("map batch api", func() error {
 		MaxEntries: maxEntries,
 	}
 
-	fd, err := sys.MapCreate(&attr)
+	fd, err := mapLoad(&attr)
 	if err != nil {
 		return internal.ErrNotSupported
 	}
