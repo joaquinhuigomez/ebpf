@@ -19,6 +19,7 @@ import (
 	"github.com/cilium/ebpf/internal/platform"
 	"github.com/cilium/ebpf/internal/sys"
 	"github.com/cilium/ebpf/internal/sysenc"
+	"github.com/cilium/ebpf/internal/token"
 	"github.com/cilium/ebpf/internal/unix"
 )
 
@@ -465,6 +466,19 @@ func newProgramWithOptions(spec *ProgramSpec, opts ProgramOptions, c *btf.Cache)
 		return nil, fmt.Errorf("log level: %w", internal.ErrNotSupportedOnOS)
 	}
 
+	var tok *token.Token
+	if platform.IsLinux {
+		tok, err = token.Get()
+		if err != nil && !errors.Is(err, token.ErrTokenNotAvailable) {
+			return nil, fmt.Errorf("get BPF token: %w", err)
+		}
+
+		if tok != nil {
+			attr.ProgTokenFd = int32(tok.Int())
+			attr.ProgFlags |= sys.BPF_F_TOKEN_FD
+		}
+	}
+
 	var logBuf []byte
 	var fd *sys.FD
 	if opts.LogDisabled {
@@ -514,6 +528,17 @@ func newProgramWithOptions(spec *ProgramSpec, opts ProgramOptions, c *btf.Cache)
 	switch {
 	case errors.Is(err, unix.EPERM):
 		if len(logBuf) > 0 && logBuf[0] == 0 {
+			// check if the failure could have been caused by missing permissions on the token.
+			if terr := tok.AllowedCmd(sys.BPF_PROG_LOAD); terr != nil {
+				return nil, fmt.Errorf("load program: %w: %w", terr, err)
+			}
+			if terr := tok.AllowedProgType(attr.ProgType); terr != nil {
+				return nil, fmt.Errorf("load program: %w: %w", terr, err)
+			}
+			if terr := tok.AllowedAttachType(attr.ExpectedAttachType); terr != nil {
+				return nil, fmt.Errorf("load program: %w: %w", terr, err)
+			}
+
 			// EPERM due to RLIMIT_MEMLOCK happens before the verifier, so we can
 			// check that the log is empty to reduce false positives.
 			return nil, fmt.Errorf("load program: %w (MEMLOCK may be too low, consider rlimit.RemoveMemlock)", err)
