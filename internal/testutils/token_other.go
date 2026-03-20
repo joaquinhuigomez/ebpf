@@ -8,7 +8,6 @@ import (
 	"github.com/cilium/ebpf/internal"
 )
 
-func RunWithToken(tb testing.TB, delegated Delegated) bool {
-	tb.Skip(internal.ErrNotSupportedOnOS)
-	return false
+func RunWithToken(t *testing.T, name string, delegated Delegated, fn func(t *testing.T)) {
+	t.Skip(internal.ErrNotSupportedOnOS)
 }

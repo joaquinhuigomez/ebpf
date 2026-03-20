@@ -917,54 +917,38 @@ func TestProgramLoadBoundToDevice(t *testing.T) {
 }
 
 func TestProgramWithToken(t *testing.T) {
-	t.Run("no-cmd", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds:        []sys.Cmd{},
-			Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
-			AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "no-cmd", testutils.Delegated{
+		Cmds:        []sys.Cmd{},
+		Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
+		AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
+	}, func(t *testing.T) {
 		_, err := newProgram(t, basicProgramSpec, nil)
 		qt.Assert(t, qt.ErrorIs(err, unix.EPERM))
 	})
 
-	t.Run("no-prog", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
-			Progs:       []sys.ProgType{},
-			AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "no-prog", testutils.Delegated{
+		Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
+		Progs:       []sys.ProgType{},
+		AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
+	}, func(t *testing.T) {
 		_, err := newProgram(t, basicProgramSpec, nil)
 		qt.Assert(t, qt.ErrorIs(err, unix.EPERM))
 	})
 
-	t.Run("no-attach-type", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
-			Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
-			AttachTypes: []sys.AttachType{},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "no-attach-type", testutils.Delegated{
+		Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
+		Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
+		AttachTypes: []sys.AttachType{},
+	}, func(t *testing.T) {
 		_, err := newProgram(t, basicProgramSpec, nil)
 		qt.Assert(t, qt.ErrorIs(err, unix.EPERM))
 	})
 
-	t.Run("success", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
-			Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
-			AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "success", testutils.Delegated{
+		Cmds:        []sys.Cmd{sys.BPF_PROG_LOAD},
+		Progs:       []sys.ProgType{sys.BPF_PROG_TYPE_SOCKET_FILTER},
+		AttachTypes: []sys.AttachType{sys.BPF_CGROUP_INET_INGRESS},
+	}, func(t *testing.T) {
 		_, err := newProgram(t, basicProgramSpec, nil)
 		qt.Assert(t, qt.IsNil(err))
 	})

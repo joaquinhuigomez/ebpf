@@ -1729,38 +1729,26 @@ func TestLoadWrongPin(t *testing.T) {
 }
 
 func TestMapWithToken(t *testing.T) {
-	t.Run("no-cmd", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds: []sys.Cmd{},
-			Maps: []sys.MapType{sys.BPF_MAP_TYPE_HASH},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "no-cmd", testutils.Delegated{
+		Cmds: []sys.Cmd{},
+		Maps: []sys.MapType{sys.BPF_MAP_TYPE_HASH},
+	}, func(t *testing.T) {
 		_, err := newMap(t, hashMapSpec, nil)
 		qt.Assert(t, qt.ErrorIs(err, unix.EPERM))
 	})
 
-	t.Run("no-map", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds: []sys.Cmd{sys.BPF_MAP_CREATE},
-			Maps: []sys.MapType{},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "no-map", testutils.Delegated{
+		Cmds: []sys.Cmd{sys.BPF_MAP_CREATE},
+		Maps: []sys.MapType{},
+	}, func(t *testing.T) {
 		_, err := newMap(t, hashMapSpec, nil)
 		qt.Assert(t, qt.ErrorIs(err, unix.EPERM))
 	})
 
-	t.Run("success", func(t *testing.T) {
-		if testutils.RunWithToken(t, testutils.Delegated{
-			Cmds: []sys.Cmd{sys.BPF_MAP_CREATE},
-			Maps: []sys.MapType{sys.BPF_MAP_TYPE_HASH},
-		}) {
-			return
-		}
-
+	testutils.RunWithToken(t, "success", testutils.Delegated{
+		Cmds: []sys.Cmd{sys.BPF_MAP_CREATE},
+		Maps: []sys.MapType{sys.BPF_MAP_TYPE_HASH},
+	}, func(t *testing.T) {
 		_, err := newMap(t, hashMapSpec, nil)
 		qt.Assert(t, qt.IsNil(err))
 	})
